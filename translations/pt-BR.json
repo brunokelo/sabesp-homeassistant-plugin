@@ -1,0 +1,56 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Monitor de Consumo de Água",
+        "description": "Configure o monitoramento do seu consumo de água",
+        "data": {
+          "source_type": "Tipo de Fonte de Dados"
+        }
+      },
+      "google_sheets": {
+        "title": "Configuração Google Sheets",
+        "description": "Configure a conexão com o Google Sheets",
+        "data": {
+          "spreadsheet_id": "ID da Planilha",
+          "worksheet_name": "Nome da Aba",
+          "credentials_json": "Credenciais JSON"
+        },
+        "data_description": {
+          "spreadsheet_id": "Encontrado na URL da planilha",
+          "worksheet_name": "Nome da aba/worksheet",
+          "credentials_json": "JSON completo das credenciais da API"
+        }
+      },
+      "local_file": {
+        "title": "Configuração Arquivo Local",
+        "description": "Configure o caminho do arquivo local",
+        "data": {
+          "file_path": "Caminho do Arquivo"
+        },
+        "data_description": {
+          "file_path": "Caminho completo para o arquivo Excel ou CSV"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Não foi possível conectar à fonte de dados",
+      "invalid_auth": "Credenciais inválidas",
+      "invalid_file": "Arquivo inválido ou não encontrado",
+      "unknown": "Erro desconhecido"
+    },
+    "abort": {
+      "already_configured": "Esta integração já está configurada"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opções do Monitor de Consumo de Água",
+        "data": {
+          "update_interval": "Intervalo de Atualização (horas)"
+        }
+      }
+    }
+  }
+}

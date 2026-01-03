@@ -1,0 +1,370 @@
+# Dashboard Lovelace Completo - Monitor de Consumo de Água
+# Versão 2.0 - Com Custos e Histórico Mensal
+
+title: Consumo de Água
+path: agua
+icon: mdi:water
+badges: []
+cards:
+  # ==========================================
+  # CARD 1: Resumo Geral com Custos
+  # ==========================================
+  - type: vertical-stack
+    cards:
+      - type: markdown
+        content: |
+          # 💧 Monitor de Consumo de Água
+          Acompanhe consumo e custos em tempo real
+      
+      - type: glance
+        title: Visão Geral
+        entities:
+          - entity: sensor.agua_ultima_leitura
+            name: Última Leitura
+          - entity: sensor.agua_consumo_medio_diario
+            name: Média Diária
+          - entity: sensor.agua_mes_atual
+            name: Mês Atual
+          - entity: sensor.agua_custo_mensal
+            name: Custo Mensal
+
+  # ==========================================
+  # CARD 2: Formulário de Registro
+  # ==========================================
+  - type: entities
+    title: ✍️ Registrar Nova Leitura
+    show_header_toggle: false
+    entities:
+      - entity: input_datetime.water_reading_date
+        name: Data da Leitura
+      - entity: input_button.water_use_today
+        name: Usar Hoje
+      - entity: input_number.water_meter_reading
+        name: Valor do Hidrômetro
+      - type: divider
+      - entity: sensor.agua_validacao_leitura
+        name: Status
+      - entity: sensor.agua_consumo_atual
+        name: Consumo Calculado
+      - type: divider
+      - entity: input_boolean.water_is_utility_reading
+        name: É leitura da concessionária?
+      - entity: input_datetime.water_utility_reading_date
+        name: Data Leitura Oficial
+      - entity: input_datetime.water_next_utility_reading_date
+        name: Próxima Leitura Prevista
+      - type: divider
+      - entity: input_button.water_register_reading
+        name: 💾 SALVAR LEITURA
+
+  # ==========================================
+  # CARD 3: Mês Atual - Detalhes
+  # ==========================================
+  - type: entities
+    title: 📅 Mês Atual
+    show_header_toggle: false
+    entities:
+      - entity: sensor.agua_mes_atual
+        name: Consumo Projetado
+        icon: mdi:water
+      - type: attribute
+        entity: sensor.agua_mes_atual
+        attribute: month_name
+        name: Mês
+        icon: mdi:calendar
+      - type: attribute
+        entity: sensor.agua_mes_atual
+        attribute: days_elapsed
+        name: Dias Decorridos
+        icon: mdi:calendar-check
+      - type: attribute
+        entity: sensor.agua_mes_atual
+        attribute: days_remaining
+        name: Dias Restantes
+        icon: mdi:calendar-clock
+      - type: attribute
+        entity: sensor.agua_mes_atual
+        attribute: consumption_so_far
+        name: Consumo Até Agora
+        icon: mdi:water
+      - type: attribute
+        entity: sensor.agua_mes_atual
+        attribute: daily_average
+        name: Média Diária
+        icon: mdi:chart-line
+
+  # ==========================================
+  # CARD 4: Custos - Detalhamento
+  # ==========================================
+  - type: entities
+    title: 💰 Custos Projetados
+    show_header_toggle: false
+    entities:
+      - entity: sensor.agua_custo_mensal
+        name: Total Mensal
+      - type: attribute
+        entity: sensor.agua_custo_mensal
+        attribute: water_cost
+        name: Água
+        icon: mdi:water
+      - type: attribute
+        entity: sensor.agua_custo_mensal
+        attribute: sewage_cost
+        name: Esgoto
+        icon: mdi:pipe
+      - type: attribute
+        entity: sensor.agua_custo_mensal
+        attribute: consumption
+        name: Consumo Base
+        icon: mdi:gauge
+
+  # ==========================================
+  # CARD 5: Breakdown de Custos
+  # ==========================================
+  - type: markdown
+    title: 📊 Detalhamento de Custos
+    content: |
+      {% set breakdown = state_attr('sensor.agua_custo_mensal', 'breakdown') %}
+      {% if breakdown %}
+      {{ breakdown }}
+      {% else %}
+      *Aguardando dados...*
+      {% endif %}
+
+  # ==========================================
+  # CARD 6: Tarifas Configuradas
+  # ==========================================
+  - type: markdown
+    title: 💵 Tarifas Configuradas
+    content: |
+      {% set tariff = state_attr('sensor.agua_custo_mensal', 'tariff_info') %}
+      {% if tariff %}
+      **Faixa 1:** 0 até {{ tariff.tier1.limit }}m³ → R$ {{ tariff.tier1.price }}/m³
+      **Faixa 2:** {{ tariff.tier1.limit }} até {{ tariff.tier2.limit }}m³ → R$ {{ tariff.tier2.price }}/m³
+      **Faixa 3:** {{ tariff.tier2.limit }} até {{ tariff.tier3.limit }}m³ → R$ {{ tariff.tier3.price }}/m³
+      **Tarifa Mínima:** R$ {{ tariff.minimum_charge }}
+      **Esgoto:** {% if tariff.sewage_enabled %}Sim ({{ tariff.sewage_multiplier * 100 }}%){% else %}Não{% endif %}
+      {% else %}
+      *Aguardando dados...*
+      {% endif %}
+
+  # ==========================================
+  # CARD 7: Histórico Mensal
+  # ==========================================
+  - type: markdown
+    title: 📋 Histórico Mensal
+    content: |
+      {% set history_sensor = states.sensor.agua_historico_mensal %}
+      {% if history_sensor and history_sensor.attributes.history %}
+      {% set history = history_sensor.attributes.history %}
+      | Mês | Consumo | Dias | Média | Custo Total |
+      |-----|---------|------|-------|-------------|
+      {% for month, data in history.items() %}
+      | {{ data.month_name }} | {{ data.consumption }}m³ | {{ data.days }} | {{ data.daily_average }}m³/dia | R$ {{ data.total_cost }} |
+      {% endfor %}
+      {% else %}
+      *Sem histórico disponível*
+      {% endif %}
+
+  # ==========================================
+  # CARD 8: Gráfico de Consumo (30 dias)
+  # ==========================================
+  - type: custom:apexcharts-card
+    header:
+      show: true
+      title: Histórico de Consumo (30 dias)
+      show_states: true
+    graph_span: 30d
+    series:
+      - entity: sensor.agua_consumo_medio_diario
+        name: Consumo Diário
+        type: line
+        stroke_width: 2
+        curve: smooth
+
+  # ==========================================
+  # CARD 9: Gauge de Consumo Diário
+  # ==========================================
+  - type: gauge
+    entity: sensor.agua_consumo_medio_diario
+    name: Consumo Diário
+    unit: m³/dia
+    min: 0
+    max: 3
+    severity:
+      green: 0
+      yellow: 1.2
+      red: 2
+    needle: true
+
+  # ==========================================
+  # CARD 10: Gauge de Custo Mensal
+  # ==========================================
+  - type: gauge
+    entity: sensor.agua_custo_mensal
+    name: Custo Mensal
+    unit: R$
+    min: 0
+    max: 500
+    severity:
+      green: 0
+      yellow: 250
+      red: 350
+    needle: true
+
+  # ==========================================
+  # CARD 11: Comparação com Concessionária
+  # ==========================================
+  - type: entities
+    title: 🏢 Comparação com Concessionária
+    show_header_toggle: false
+    entities:
+      - entity: sensor.agua_comparacao_concessionaria
+        name: Status
+      - type: attribute
+        entity: sensor.agua_comparacao_concessionaria
+        attribute: utility_date
+        name: Data Leitura Oficial
+      - type: attribute
+        entity: sensor.agua_comparacao_concessionaria
+        attribute: utility_reading
+        name: Leitura Oficial
+      - type: attribute
+        entity: sensor.agua_comparacao_concessionaria
+        attribute: manual_reading
+        name: Sua Leitura
+      - type: attribute
+        entity: sensor.agua_comparacao_concessionaria
+        attribute: difference
+        name: Diferença
+      - type: attribute
+        entity: sensor.agua_comparacao_concessionaria
+        attribute: percentage_difference
+        name: Diferença %
+      - type: attribute
+        entity: sensor.agua_comparacao_concessionaria
+        attribute: next_utility_date
+        name: Próxima Leitura
+
+  # ==========================================
+  # CARD 12: Estatísticas Rápidas
+  # ==========================================
+  - type: markdown
+    title: 📈 Estatísticas
+    content: |
+      ### Resumo do Período
+      
+      **Última Leitura:** {{ states('sensor.agua_ultima_leitura') }} m³
+      **Data:** {{ state_attr('sensor.agua_ultima_leitura', 'last_reading_date') }}
+      
+      **Consumo Médio Diário:** {{ states('sensor.agua_consumo_medio_diario') }} m³/dia
+      **Projeção Mensal:** {{ states('sensor.agua_projecao_mensal') }} m³
+      **Custo Estimado:** R$ {{ states('sensor.agua_custo_mensal') }}
+      
+      ---
+      
+      ### Mês Atual ({{ state_attr('sensor.agua_mes_atual', 'month_name') }})
+      
+      {% set current = states.sensor.agua_mes_atual %}
+      {% if current %}
+      **Progresso:** {{ current.attributes.days_elapsed }}/{{ current.attributes.days_in_month }} dias
+      **Consumo:** {{ current.attributes.consumption_so_far }} m³
+      **Projeção:** {{ states('sensor.agua_mes_atual') }} m³
+      **Média:** {{ current.attributes.daily_average }} m³/dia
+      {% endif %}
+
+  # ==========================================
+  # CARD 13: Ações Rápidas
+  # ==========================================
+  - type: entities
+    title: ⚡ Ações Rápidas
+    show_header_toggle: false
+    entities:
+      - type: button
+        name: Atualizar Dados
+        icon: mdi:refresh
+        tap_action:
+          action: call-service
+          service: water_consumption_monitor.force_update
+      - type: button
+        name: Ver Histórico Completo
+        icon: mdi:chart-box
+        tap_action:
+          action: navigate
+          navigation_path: /history
+
+  # ==========================================
+  # CARD 14: Dicas de Economia
+  # ==========================================
+  - type: markdown
+    title: 💡 Dicas de Economia
+    content: |
+      ### Como economizar água e dinheiro:
+      
+      - 🚿 **Banhos curtos** (5-10min) → Economiza até 50L
+      - 🚰 **Feche torneiras** ao escovar dentes
+      - 🧺 **Máquina cheia** → Use apenas com carga completa
+      - 🌱 **Regue cedo** → Manhã ou noite
+      - 🔧 **Conserte vazamentos** → Torneira pingando = 45L/dia perdidos
+      - 🚗 **Balde no carro** → Use balde ao invés de mangueira
+      - ♻️ **Reuse água** → Água da máquina para limpar quintal
+      
+      ---
+      
+      {% set consumption = states('sensor.agua_consumo_medio_diario')|float %}
+      {% set cost = states('sensor.agua_custo_mensal')|float %}
+      {% if consumption < 1.0 %}
+      ✅ **Parabéns!** Consumo excelente! Você está economizando!
+      {% elif consumption < 1.5 %}
+      ⚠️ **Atenção!** Consumo moderado. Dá para melhorar!
+      {% else %}
+      🚨 **Alerta!** Consumo alto! Verifique vazamentos!
+      {% endif %}
+      
+      {% if cost < 200 %}
+      💚 **Ótimo!** Conta estimada abaixo da média!
+      {% elif cost < 350 %}
+      💛 **Atenção!** Conta está na média.
+      {% else %}
+      ❤️ **Cuidado!** Conta estimada alta!
+      {% endif %}
+
+# ==========================================
+# DASHBOARD MOBILE - Versão Compacta
+# ==========================================
+
+# Para dispositivos móveis, crie uma versão compacta:
+# (Cole em uma nova view/dashboard)
+
+# title: Água
+# path: agua-mobile
+# icon: mdi:water
+# panel: false
+# cards:
+#   - type: vertical-stack
+#     cards:
+#       # Status rápido
+#       - type: glance
+#         entities:
+#           - sensor.agua_ultima_leitura
+#           - sensor.agua_mes_atual
+#           - sensor.agua_custo_mensal
+#       
+#       # Registro rápido
+#       - type: entities
+#         entities:
+#           - input_number.water_meter_reading
+#           - input_button.water_use_today
+#           - input_button.water_register_reading
+#       
+#       # Gauges
+#       - type: horizontal-stack
+#         cards:
+#           - type: gauge
+#             entity: sensor.agua_consumo_medio_diario
+#             min: 0
+#             max: 3
+#           - type: gauge
+#             entity: sensor.agua_custo_mensal
+#             min: 0
+#             max: 500

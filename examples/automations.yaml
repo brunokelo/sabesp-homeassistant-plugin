@@ -1,0 +1,252 @@
+# Exemplos de automações para o Monitor de Consumo de Água
+
+# ==========================================
+# AUTOMAÇÃO 1: Registrar Leitura Manual
+# ==========================================
+- alias: "Água - Registrar Leitura Manual"
+  description: "Registra uma nova leitura quando o botão é pressionado"
+  trigger:
+    - platform: state
+      entity_id: input_button.registrar_leitura
+  action:
+    - service: water_consumption_monitor.add_reading
+      data:
+        date: "{{ now().strftime('%Y-%m-%d') }}"
+        reading: "{{ states('input_number.leitura_agua') | float }}"
+        utility_reading_date: >
+          {% if states('input_text.data_leitura_concessionaria') != '' %}
+            {{ states('input_text.data_leitura_concessionaria') }}
+          {% endif %}
+        next_utility_reading_date: >
+          {% if states('input_text.proxima_leitura_concessionaria') != '' %}
+            {{ states('input_text.proxima_leitura_concessionaria') }}
+          {% endif %}
+    - service: notify.persistent_notification
+      data:
+        title: "✅ Leitura Registrada"
+        message: >
+          Leitura de {{ states('input_number.leitura_agua') }} m³ 
+          registrada em {{ now().strftime('%d/%m/%Y') }}
+
+# ==========================================
+# AUTOMAÇÃO 2: Alerta de Consumo Elevado
+# ==========================================
+- alias: "Água - Alerta Consumo Elevado"
+  description: "Notifica quando o consumo diário ultrapassa o limite"
+  trigger:
+    - platform: numeric_state
+      entity_id: sensor.agua_consumo_medio_diario
+      above: 1.5  # Ajuste conforme sua necessidade
+      for:
+        hours: 1
+  action:
+    - service: notify.all_devices
+      data:
+        title: "⚠️ Consumo de Água Elevado"
+        message: >
+          Seu consumo médio diário está em {{ states('sensor.agua_consumo_medio_diario') }} m³/dia.
+          
+          Projeção mensal: {{ states('sensor.agua_projecao_mensal') }} m³
+          
+          Verifique se há vazamentos ou uso excessivo.
+        data:
+          push:
+            sound: default
+          action_data:
+            action: URI
+            uri: /lovelace/agua
+
+# ==========================================
+# AUTOMAÇÃO 3: Alerta Divergência Concessionária
+# ==========================================
+- alias: "Água - Alerta Divergência com Concessionária"
+  description: "Notifica quando há divergência entre leituras"
+  trigger:
+    - platform: state
+      entity_id: sensor.agua_comparacao_concessionaria
+      to: "divergente"
+  action:
+    - service: notify.all_devices
+      data:
+        title: "⚠️ Divergência na Leitura da Água"
+        message: >
+          Detectada diferença de {{ state_attr('sensor.agua_comparacao_concessionaria', 'percentage_difference') | round(1) }}%
+          entre sua leitura e a da concessionária.
+          
+          Sua leitura: {{ state_attr('sensor.agua_comparacao_concessionaria', 'manual_reading') }} m³
+          Concessionária: {{ state_attr('sensor.agua_comparacao_concessionaria', 'utility_reading') }} m³
+          Diferença: {{ state_attr('sensor.agua_comparacao_concessionaria', 'difference') }} m³
+          
+          Verifique sua conta!
+        data:
+          push:
+            sound: default
+
+# ==========================================
+# AUTOMAÇÃO 4: Lembrete de Leitura Semanal
+# ==========================================
+- alias: "Água - Lembrete Leitura Semanal"
+  description: "Lembra de fazer a leitura toda semana"
+  trigger:
+    - platform: time
+      at: "08:00:00"
+    - platform: time
+      at: "20:00:00"
+  condition:
+    - condition: template
+      value_template: >
+        {{ now().weekday() == 6 }}  # Domingo
+  action:
+    - service: notify.all_devices
+      data:
+        title: "📊 Lembrete: Leitura de Água"
+        message: >
+          Hora de fazer a leitura semanal do hidrômetro!
+          
+          Última leitura: {{ states('sensor.agua_ultima_leitura') }} m³
+          em {{ state_attr('sensor.agua_ultima_leitura', 'last_reading_date') }}
+        data:
+          push:
+            sound: default
+
+# ==========================================
+# AUTOMAÇÃO 5: Projeção de Conta Alta
+# ==========================================
+- alias: "Água - Alerta Conta Estimada Alta"
+  description: "Avisa quando a projeção mensal está acima do esperado"
+  trigger:
+    - platform: numeric_state
+      entity_id: sensor.agua_projecao_mensal
+      above: 30  # Ajuste conforme seu consumo normal
+  condition:
+    - condition: time
+      after: "08:00:00"
+      before: "22:00:00"
+  action:
+    - service: notify.all_devices
+      data:
+        title: "💰 Projeção de Conta de Água Alta"
+        message: >
+          A projeção para este mês é de {{ states('sensor.agua_projecao_mensal') }} m³.
+          
+          Consumo médio diário: {{ states('sensor.agua_consumo_medio_diario') }} m³/dia
+          
+          {% set proj = state_attr('sensor.agua_projecao_30_dias', 'projected_end_reading') %}
+          {% set current = state_attr('sensor.agua_projecao_30_dias', 'start_reading') %}
+          Leitura projetada em 30 dias: {{ proj }} m³
+          
+          Considere reduzir o consumo para evitar surpresas na conta!
+
+# ==========================================
+# AUTOMAÇÃO 6: Atualização Automática Diária
+# ==========================================
+- alias: "Água - Atualização Automática Dados"
+  description: "Atualiza os dados da planilha diariamente"
+  trigger:
+    - platform: time
+      at: "06:00:00"
+    - platform: time
+      at: "12:00:00"
+    - platform: time
+      at: "18:00:00"
+  action:
+    - service: water_consumption_monitor.force_update
+
+# ==========================================
+# AUTOMAÇÃO 7: Notificação Próxima Leitura Concessionária
+# ==========================================
+- alias: "Água - Lembrete Leitura Concessionária"
+  description: "Avisa 3 dias antes da leitura da concessionária"
+  trigger:
+    - platform: time
+      at: "09:00:00"
+  condition:
+    - condition: template
+      value_template: >
+        {% set next_date = state_attr('sensor.agua_comparacao_concessionaria', 'next_utility_date') %}
+        {% if next_date %}
+          {{ ((as_timestamp(next_date) - as_timestamp(now())) / 86400) | round(0) == 3 }}
+        {% else %}
+          false
+        {% endif %}
+  action:
+    - service: notify.all_devices
+      data:
+        title: "📅 Leitura da Concessionária em 3 Dias"
+        message: >
+          A próxima leitura da concessionária está prevista para 
+          {{ state_attr('sensor.agua_comparacao_concessionaria', 'next_utility_date') }}.
+          
+          Faça uma leitura manual para comparar depois!
+
+# ==========================================
+# AUTOMAÇÃO 8: Economia Detectada
+# ==========================================
+- alias: "Água - Parabéns pela Economia"
+  description: "Parabeniza quando o consumo diminui"
+  trigger:
+    - platform: numeric_state
+      entity_id: sensor.agua_consumo_medio_diario
+      below: 1.0  # Ajuste conforme seu objetivo
+      for:
+        days: 7
+  action:
+    - service: notify.all_devices
+      data:
+        title: "🎉 Ótimo Trabalho!"
+        message: >
+          Você está economizando água! 💧
+          
+          Consumo médio nos últimos 7 dias: {{ states('sensor.agua_consumo_medio_diario') }} m³/dia
+          
+          Continue assim!
+        data:
+          push:
+            sound: default
+
+# ==========================================
+# AUTOMAÇÃO 9: Dashboard de Resumo Mensal
+# ==========================================
+- alias: "Água - Resumo Mensal"
+  description: "Envia resumo no primeiro dia do mês"
+  trigger:
+    - platform: time
+      at: "10:00:00"
+  condition:
+    - condition: template
+      value_template: "{{ now().day == 1 }}"
+  action:
+    - service: notify.all_devices
+      data:
+        title: "📊 Resumo Mensal - Consumo de Água"
+        message: >
+          Resumo do mês passado:
+          
+          Consumo médio diário: {{ states('sensor.agua_consumo_medio_diario') }} m³/dia
+          Projeção mensal: {{ states('sensor.agua_projecao_mensal') }} m³
+          
+          {% set comp = states('sensor.agua_comparacao_concessionaria') %}
+          {% if comp == 'ok' %}
+          ✅ Leitura confere com a concessionária
+          {% elif comp == 'divergente' %}
+          ⚠️ Há divergência com a concessionária
+          {% endif %}
+
+# ==========================================
+# AUTOMAÇÃO 10: Backup Automático de Dados
+# ==========================================
+- alias: "Água - Backup Semanal"
+  description: "Força atualização como backup semanal"
+  trigger:
+    - platform: time
+      at: "02:00:00"
+  condition:
+    - condition: template
+      value_template: "{{ now().weekday() == 0 }}"  # Segunda-feira
+  action:
+    - service: water_consumption_monitor.force_update
+    - delay: "00:00:30"
+    - service: notify.persistent_notification
+      data:
+        title: "✅ Backup Semanal Concluído"
+        message: "Dados de consumo de água atualizados com sucesso."

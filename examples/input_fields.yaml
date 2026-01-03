@@ -1,0 +1,175 @@
+# Configuração de Inputs para Registro Manual de Leituras
+# Adicione ao seu configuration.yaml
+
+# ==========================================
+# INPUT NUMBERS - Para valores numéricos
+# ==========================================
+input_number:
+  # Leitura do hidrômetro
+  water_meter_reading:
+    name: "Leitura do Hidrômetro"
+    min: 0
+    max: 999999
+    step: 0.1
+    mode: box
+    unit_of_measurement: "m³"
+    icon: mdi:gauge
+
+# ==========================================
+# INPUT DATETIME - Para datas
+# ==========================================
+input_datetime:
+  # Data da leitura manual
+  water_reading_date:
+    name: "Data da Leitura"
+    has_date: true
+    has_time: false
+    icon: mdi:calendar
+
+  # Data da leitura da concessionária (opcional)
+  water_utility_reading_date:
+    name: "Data Leitura Concessionária"
+    has_date: true
+    has_time: false
+    icon: mdi:calendar-check
+
+  # Próxima leitura prevista (opcional)
+  water_next_utility_reading_date:
+    name: "Próxima Leitura Prevista"
+    has_date: true
+    has_time: false
+    icon: mdi:calendar-clock
+
+# ==========================================
+# INPUT BUTTON - Para ações
+# ==========================================
+input_button:
+  # Botão para registrar leitura
+  water_register_reading:
+    name: "Registrar Leitura"
+    icon: mdi:content-save
+
+  # Botão para usar data atual
+  water_use_today:
+    name: "Usar Data de Hoje"
+    icon: mdi:calendar-today
+
+# ==========================================
+# INPUT BOOLEAN - Para opções
+# ==========================================
+input_boolean:
+  # Indicar se é leitura da concessionária
+  water_is_utility_reading:
+    name: "É Leitura da Concessionária?"
+    icon: mdi:home-analytics
+
+# ==========================================
+# AUTOMAÇÃO - Registrar Leitura
+# ==========================================
+automation:
+  # Registrar leitura no banco de dados
+  - id: water_register_reading_database
+    alias: "Água - Registrar Leitura no Banco"
+    description: "Registra uma nova leitura no banco de dados interno"
+    trigger:
+      - platform: state
+        entity_id: input_button.water_register_reading
+    action:
+      - service: water_consumption_monitor.add_reading
+        data:
+          date: >
+            {{ states('input_datetime.water_reading_date') }}
+          reading: >
+            {{ states('input_number.water_meter_reading') | float }}
+          utility_reading_date: >
+            {% if states('input_boolean.water_is_utility_reading') == 'on' %}
+              {{ states('input_datetime.water_utility_reading_date') }}
+            {% endif %}
+          next_utility_reading_date: >
+            {% if states('input_boolean.water_is_utility_reading') == 'on' %}
+              {{ states('input_datetime.water_next_utility_reading_date') }}
+            {% endif %}
+      - service: notify.persistent_notification
+        data:
+          title: "✅ Leitura Registrada"
+          message: >
+            Leitura de {{ states('input_number.water_meter_reading') }} m³ 
+            registrada para {{ states('input_datetime.water_reading_date') }}
+
+  # Usar data de hoje automaticamente
+  - id: water_use_today_date
+    alias: "Água - Usar Data de Hoje"
+    description: "Define a data de leitura como hoje"
+    trigger:
+      - platform: state
+        entity_id: input_button.water_use_today
+    action:
+      - service: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.water_reading_date
+        data:
+          date: "{{ now().date() }}"
+
+# ==========================================
+# TEMPLATE SENSORS - Validação
+# ==========================================
+template:
+  - sensor:
+      # Validar se a leitura é maior que a anterior
+      - name: "Água - Validação Leitura"
+        unique_id: water_reading_validation
+        state: >
+          {% set new_reading = states('input_number.water_meter_reading') | float %}
+          {% set last_reading = states('sensor.agua_ultima_leitura') | float %}
+          {% if new_reading >= last_reading %}
+            válida
+          {% else %}
+            inválida (menor que a anterior)
+          {% endif %}
+        icon: >
+          {% set new_reading = states('input_number.water_meter_reading') | float %}
+          {% set last_reading = states('sensor.agua_ultima_leitura') | float %}
+          {% if new_reading >= last_reading %}
+            mdi:check-circle
+          {% else %}
+            mdi:alert-circle
+          {% endif %}
+        attributes:
+          last_reading: "{{ states('sensor.agua_ultima_leitura') }}"
+          new_reading: "{{ states('input_number.water_meter_reading') }}"
+          difference: >
+            {{ (states('input_number.water_meter_reading') | float - 
+                states('sensor.agua_ultima_leitura') | float) | round(2) }}
+
+      # Calcular consumo da leitura atual
+      - name: "Água - Consumo Atual"
+        unique_id: water_current_consumption
+        state: >
+          {{ (states('input_number.water_meter_reading') | float - 
+              states('sensor.agua_ultima_leitura') | float) | round(2) }}
+        unit_of_measurement: "m³"
+        icon: mdi:water
+        attributes:
+          days_since_last: >
+            {% set last_date = state_attr('sensor.agua_ultima_leitura', 'last_reading_date') %}
+            {% set new_date = states('input_datetime.water_reading_date') %}
+            {% if last_date and new_date %}
+              {{ ((as_timestamp(new_date) - as_timestamp(last_date)) / 86400) | round(0) }}
+            {% else %}
+              unknown
+            {% endif %}
+          daily_average: >
+            {% set consumption = (states('input_number.water_meter_reading') | float - 
+                                  states('sensor.agua_ultima_leitura') | float) %}
+            {% set last_date = state_attr('sensor.agua_ultima_leitura', 'last_reading_date') %}
+            {% set new_date = states('input_datetime.water_reading_date') %}
+            {% if last_date and new_date %}
+              {% set days = ((as_timestamp(new_date) - as_timestamp(last_date)) / 86400) | round(0) %}
+              {% if days > 0 %}
+                {{ (consumption / days) | round(2) }}
+              {% else %}
+                0
+              {% endif %}
+            {% else %}
+              0
+            {% endif %}

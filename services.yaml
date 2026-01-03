@@ -1,0 +1,99 @@
+add_reading:
+  name: Adicionar Leitura
+  description: Adiciona uma nova leitura do hidrômetro (manual ou da concessionária)
+  fields:
+    date:
+      name: Data da Leitura
+      description: Data da leitura no formato YYYY-MM-DD
+      required: true
+      example: "2024-01-15"
+      selector:
+        text:
+    reading:
+      name: Valor da Leitura
+      description: Valor atual do hidrômetro em m³
+      required: true
+      example: 1234.5
+      selector:
+        number:
+          min: 0
+          max: 999999
+          step: 0.1
+          mode: box
+    type:
+      name: Tipo de Leitura
+      description: Origem da leitura (manual ou concessionaria)
+      required: false
+      default: "manual"
+      example: "manual"
+      selector:
+        select:
+          options:
+            - label: "Manual (feita por mim)"
+              value: "manual"
+            - label: "Concessionária (conta oficial)"
+              value: "concessionaria"
+    next_utility_reading_date:
+      name: Próxima Leitura Prevista
+      description: Data prevista para próxima leitura da concessionária (opcional, apenas para tipo concessionária)
+      required: false
+      example: "2024-02-15"
+      selector:
+        text:
+
+add_manual_reading:
+  name: Adicionar Leitura Manual
+  description: Atalho para adicionar uma leitura manual
+  fields:
+    date:
+      name: Data da Leitura
+      description: Data da leitura no formato YYYY-MM-DD
+      required: true
+      example: "2024-01-15"
+      selector:
+        text:
+    reading:
+      name: Valor da Leitura
+      description: Valor atual do hidrômetro em m³
+      required: true
+      example: 1234.5
+      selector:
+        number:
+          min: 0
+          max: 999999
+          step: 0.1
+          mode: box
+
+add_utility_reading:
+  name: Adicionar Leitura da Concessionária
+  description: Atalho para adicionar uma leitura da concessionária (conta de água)
+  fields:
+    date:
+      name: Data da Leitura
+      description: Data da leitura oficial da concessionária
+      required: true
+      example: "2024-01-15"
+      selector:
+        text:
+    reading:
+      name: Valor da Leitura
+      description: Valor do hidrômetro conforme a conta
+      required: true
+      example: 1234.5
+      selector:
+        number:
+          min: 0
+          max: 999999
+          step: 0.1
+          mode: box
+    next_reading_date:
+      name: Próxima Leitura Prevista
+      description: Data prevista para próxima leitura (opcional)
+      required: false
+      example: "2024-02-15"
+      selector:
+        text:
+
+force_update:
+  name: Forçar Atualização
+  description: Força a atualização dos dados da planilha

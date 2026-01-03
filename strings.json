@@ -1,0 +1,39 @@
+{
+  "title": "Water Consumption Monitor",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Monitor de Consumo de Água",
+        "description": "Configure o monitoramento do seu consumo de água",
+        "data": {
+          "source_type": "Tipo de Fonte de Dados"
+        }
+      },
+      "google_sheets": {
+        "title": "Configuração Google Sheets",
+        "description": "Configure a conexão com o Google Sheets. Você precisará do ID da planilha e das credenciais da API do Google.",
+        "data": {
+          "spreadsheet_id": "ID da Planilha",
+          "worksheet_name": "Nome da Aba",
+          "credentials_json": "Credenciais JSON"
+        }
+      },
+      "local_file": {
+        "title": "Configuração Arquivo Local",
+        "description": "Configure o caminho do arquivo local (Excel ou CSV)",
+        "data": {
+          "file_path": "Caminho do Arquivo"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Não foi possível conectar à fonte de dados. Verifique as configurações.",
+      "invalid_auth": "Credenciais inválidas. Verifique o JSON de credenciais.",
+      "invalid_file": "Arquivo inválido ou não encontrado. Verifique o caminho.",
+      "unknown": "Erro desconhecido. Verifique os logs para mais informações."
+    },
+    "abort": {
+      "already_configured": "Esta integração já está configurada."
+    }
+  }
+}

@@ -1,0 +1,80 @@
+# Exemplo de configuração para configuration.yaml do Home Assistant
+
+# Input numbers para registrar leituras manualmente
+input_number:
+  leitura_agua:
+    name: Leitura do Hidrômetro
+    min: 0
+    max: 999999
+    step: 0.1
+    mode: box
+    unit_of_measurement: "m³"
+    icon: mdi:gauge
+
+# Input button para confirmar registro
+input_button:
+  registrar_leitura:
+    name: Registrar Leitura
+    icon: mdi:content-save
+
+# Input text para datas opcionais
+input_text:
+  data_leitura_concessionaria:
+    name: Data Leitura Concessionária
+    initial: ""
+    icon: mdi:calendar
+  
+  proxima_leitura_concessionaria:
+    name: Próxima Leitura Prevista
+    initial: ""
+    icon: mdi:calendar-clock
+
+# Template sensors para formatação adicional
+template:
+  - sensor:
+      - name: "Água - Consumo Diário Formatado"
+        unique_id: water_daily_formatted
+        state: >
+          {{ states('sensor.agua_consumo_medio_diario') | float | round(2) }} L
+        icon: mdi:water
+      
+      - name: "Água - Dias até Próxima Leitura"
+        unique_id: water_days_to_next_reading
+        state: >
+          {% set next_date = state_attr('sensor.agua_comparacao_concessionaria', 'next_utility_date') %}
+          {% if next_date %}
+            {{ ((as_timestamp(next_date) - as_timestamp(now())) / 86400) | round(0) }}
+          {% else %}
+            unknown
+          {% endif %}
+        unit_of_measurement: "dias"
+        icon: mdi:calendar-range
+      
+      - name: "Água - Status Conta"
+        unique_id: water_bill_status
+        state: >
+          {% set comparison = states('sensor.agua_comparacao_concessionaria') %}
+          {% if comparison == 'ok' %}
+            Confere ✓
+          {% elif comparison == 'divergente' %}
+            Divergência Detectada ⚠️
+          {% else %}
+            Aguardando Dados
+          {% endif %}
+        icon: >
+          {% set comparison = states('sensor.agua_comparacao_concessionaria') %}
+          {% if comparison == 'ok' %}
+            mdi:check-circle
+          {% elif comparison == 'divergente' %}
+            mdi:alert-circle
+          {% else %}
+            mdi:help-circle
+          {% endif %}
+
+# Utilidade para notificações
+notify:
+  - name: all_devices
+    platform: group
+    services:
+      - service: mobile_app_seu_celular
+      - service: persistent_notification

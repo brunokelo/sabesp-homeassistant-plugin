@@ -1,0 +1,10 @@
+{
+  "name": "Water Consumption Monitor",
+  "content_in_root": false,
+  "filename": "water_consumption_monitor",
+  "country": ["BR"],
+  "homeassistant": "2023.1.0",
+  "render_readme": true,
+  "domains": ["sensor"],
+  "iot_class": "Cloud Polling"
+}

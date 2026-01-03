@@ -1,0 +1,280 @@
+# Exemplo de Dashboard Lovelace para Monitor de Consumo de Água
+
+# Dashboard completo - copie e cole no modo YAML do Lovelace
+
+title: Consumo de Água
+path: agua
+icon: mdi:water
+badges: []
+cards:
+  # ==========================================
+  # CARD 1: Resumo Geral
+  # ==========================================
+  - type: vertical-stack
+    cards:
+      - type: markdown
+        content: |
+          # 💧 Monitor de Consumo de Água
+          Acompanhe seu consumo em tempo real
+      
+      - type: glance
+        title: Visão Geral
+        entities:
+          - entity: sensor.agua_ultima_leitura
+            name: Última Leitura
+          - entity: sensor.agua_consumo_medio_diario
+            name: Média Diária
+          - entity: sensor.agua_projecao_mensal
+            name: Projeção Mensal
+          - entity: sensor.agua_comparacao_concessionaria
+            name: Status
+
+  # ==========================================
+  # CARD 2: Gráfico de Consumo
+  # ==========================================
+  - type: custom:apexcharts-card
+    header:
+      show: true
+      title: Histórico de Consumo (30 dias)
+      show_states: true
+    graph_span: 30d
+    series:
+      - entity: sensor.agua_consumo_medio_diario
+        name: Consumo Diário
+        type: line
+        stroke_width: 2
+        curve: smooth
+        extend_to: false
+
+  # ==========================================
+  # CARD 3: Detalhes de Consumo
+  # ==========================================
+  - type: entities
+    title: 📊 Detalhes de Consumo
+    show_header_toggle: false
+    entities:
+      - type: section
+        label: Leituras
+      - entity: sensor.agua_ultima_leitura
+        name: Última Leitura
+        icon: mdi:gauge
+      - type: attribute
+        entity: sensor.agua_ultima_leitura
+        attribute: last_reading_date
+        name: Data da Leitura
+        icon: mdi:calendar
+      
+      - type: section
+        label: Estatísticas
+      - entity: sensor.agua_consumo_medio_diario
+        name: Consumo Médio Diário
+        icon: mdi:water
+      - entity: sensor.agua_projecao_mensal
+        name: Projeção Mensal
+        icon: mdi:chart-line
+      - entity: sensor.agua_projecao_30_dias
+        name: Projeção 30 Dias
+        icon: mdi:calendar-clock
+
+  # ==========================================
+  # CARD 4: Comparação com Concessionária
+  # ==========================================
+  - type: entities
+    title: 🏢 Comparação com Concessionária
+    show_header_toggle: false
+    entities:
+      - entity: sensor.agua_comparacao_concessionaria
+        name: Status
+      - type: attribute
+        entity: sensor.agua_comparacao_concessionaria
+        attribute: utility_date
+        name: Data Leitura Oficial
+        icon: mdi:calendar
+      - type: attribute
+        entity: sensor.agua_comparacao_concessionaria
+        attribute: utility_reading
+        name: Leitura Oficial
+        icon: mdi:gauge
+      - type: attribute
+        entity: sensor.agua_comparacao_concessionaria
+        attribute: manual_reading
+        name: Sua Leitura
+        icon: mdi:account
+      - type: attribute
+        entity: sensor.agua_comparacao_concessionaria
+        attribute: difference
+        name: Diferença
+        icon: mdi:delta
+      - type: attribute
+        entity: sensor.agua_comparacao_concessionaria
+        attribute: percentage_difference
+        name: Diferença %
+        icon: mdi:percent
+      - type: attribute
+        entity: sensor.agua_comparacao_concessionaria
+        attribute: next_utility_date
+        name: Próxima Leitura Prevista
+        icon: mdi:calendar-clock
+
+  # ==========================================
+  # CARD 5: Gauge de Consumo
+  # ==========================================
+  - type: gauge
+    entity: sensor.agua_consumo_medio_diario
+    name: Consumo Diário
+    unit: m³/dia
+    min: 0
+    max: 3
+    severity:
+      green: 0
+      yellow: 1.2
+      red: 2
+    needle: true
+
+  # ==========================================
+  # CARD 6: Projeção 30 Dias - Detalhes
+  # ==========================================
+  - type: markdown
+    title: 📅 Projeção Próximos 30 Dias
+    content: |
+      {% set entity = 'sensor.agua_projecao_30_dias' %}
+      {% set start_date = state_attr(entity, 'start_date') %}
+      {% set end_date = state_attr(entity, 'end_date') %}
+      {% set start_reading = state_attr(entity, 'start_reading') %}
+      {% set projected_end = state_attr(entity, 'projected_end_reading') %}
+      {% set daily_avg = state_attr(entity, 'daily_average') %}
+      
+      **Período:** {{ start_date }} a {{ end_date }}
+      
+      **Leitura Inicial:** {{ start_reading }} m³
+      **Leitura Projetada:** {{ projected_end }} m³
+      **Consumo Projetado:** {{ states(entity) }} m³
+      **Média Diária:** {{ daily_avg }} m³/dia
+
+  # ==========================================
+  # CARD 7: Registrar Nova Leitura
+  # ==========================================
+  - type: entities
+    title: ✍️ Registrar Nova Leitura
+    show_header_toggle: false
+    entities:
+      - entity: input_number.leitura_agua
+        name: Valor do Hidrômetro
+      - entity: input_text.data_leitura_concessionaria
+        name: Data Leitura Concessionária (opcional)
+      - entity: input_text.proxima_leitura_concessionaria
+        name: Próxima Leitura Prevista (opcional)
+      - entity: input_button.registrar_leitura
+        name: Confirmar Registro
+
+  # ==========================================
+  # CARD 8: Histórico em Tabela
+  # ==========================================
+  - type: markdown
+    title: 📋 Histórico Recente
+    content: |
+      {% set history = state_attr('sensor.agua_projecao_30_dias', 'consumption_history') %}
+      {% if history %}
+      | Data | Leitura | Consumo | Dias | Média |
+      |------|---------|---------|------|-------|
+      {% for item in history %}
+      | {{ item.date }} | {{ item.reading }} m³ | {{ item.consumption }} m³ | {{ item.days }} | {{ item.daily_average }} m³/dia |
+      {% endfor %}
+      {% else %}
+      *Sem dados de histórico disponíveis*
+      {% endif %}
+
+  # ==========================================
+  # CARD 9: Ações Rápidas
+  # ==========================================
+  - type: entities
+    title: ⚡ Ações Rápidas
+    show_header_toggle: false
+    entities:
+      - type: button
+        name: Atualizar Dados
+        icon: mdi:refresh
+        tap_action:
+          action: call-service
+          service: water_consumption_monitor.force_update
+      - type: button
+        name: Ver Histórico Completo
+        icon: mdi:chart-box
+        tap_action:
+          action: navigate
+          navigation_path: /history
+
+  # ==========================================
+  # CARD 10: Dicas de Economia
+  # ==========================================
+  - type: markdown
+    title: 💡 Dicas de Economia
+    content: |
+      ### Como economizar água:
+      
+      - 🚿 **Banhos curtos**: 5-10 minutos economizam até 50L
+      - 🚰 **Feche a torneira**: Ao escovar os dentes e ensaboar louça
+      - 🧺 **Máquina cheia**: Use lavadora apenas com carga completa
+      - 🌱 **Regue cedo**: Regue plantas pela manhã ou à noite
+      - 🔧 **Conserte vazamentos**: Uma torneira pingando desperdiça 45L/dia
+      - 🚗 **Balde no carro**: Use balde ao invés de mangueira
+      
+      {% if states('sensor.agua_consumo_medio_diario')|float < 1.0 %}
+      ✅ **Parabéns!** Seu consumo está ótimo!
+      {% elif states('sensor.agua_consumo_medio_diario')|float < 1.5 %}
+      ⚠️ **Atenção!** Dá para melhorar!
+      {% else %}
+      🚨 **Alerta!** Consumo muito alto!
+      {% endif %}
+
+# ==========================================
+# DASHBOARD ALTERNATIVO: Versão Compacta
+# ==========================================
+
+# Para criar uma versão compacta, use este código:
+
+# title: Água
+# path: agua-compact
+# icon: mdi:water
+# cards:
+#   - type: vertical-stack
+#     cards:
+#       - type: glance
+#         entities:
+#           - sensor.agua_ultima_leitura
+#           - sensor.agua_consumo_medio_diario
+#           - sensor.agua_projecao_mensal
+#           - sensor.agua_comparacao_concessionaria
+#       
+#       - type: gauge
+#         entity: sensor.agua_consumo_medio_diario
+#         min: 0
+#         max: 3
+#         severity:
+#           green: 0
+#           yellow: 1.2
+#           red: 2
+#       
+#       - type: entities
+#         entities:
+#           - input_number.leitura_agua
+#           - input_button.registrar_leitura
+
+# ==========================================
+# CARD EXTRA: Se você tem custom:mini-graph-card
+# ==========================================
+
+# - type: custom:mini-graph-card
+#   name: Consumo de Água
+#   icon: mdi:water
+#   entities:
+#     - entity: sensor.agua_consumo_medio_diario
+#       name: Consumo Diário
+#   hours_to_show: 168
+#   points_per_hour: 0.25
+#   line_width: 3
+#   smoothing: true
+#   show:
+#     labels: true
+#     points: false
+#     legend: false
